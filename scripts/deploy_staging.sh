@@ -16,7 +16,9 @@ if command -v pkill >/dev/null 2>&1; then
     pkill -f "gunicorn.*:${PORT}" || true
 fi
 
-nohup "$TARGET_DIR/.venv/bin/gunicorn" \
+# Prevent Jenkins from terminating the detached staging process when the build
+# finishes. JENKINS_NODE_COOKIE is the process-tree marker used by Pipeline.
+JENKINS_NODE_COOKIE=dontKillMe nohup "$TARGET_DIR/.venv/bin/gunicorn" \
     --bind "0.0.0.0:${PORT}" \
     --workers 2 \
     --chdir "$TARGET_DIR" \
