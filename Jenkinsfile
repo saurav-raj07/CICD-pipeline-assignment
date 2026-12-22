@@ -54,14 +54,14 @@ pipeline {
     post {
         success {
             emailext(
-                to: "${env.CHANGE_AUTHOR_EMAIL ?: env.BUILD_USER_EMAIL ?: 'devops@example.com'}",
+                to: "${env.CHANGE_AUTHOR_EMAIL ?: env.BUILD_USER_EMAIL ?: 'saurav.raj5338@gmail.com'}",
                 subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: "Build ${env.BUILD_URL} completed successfully."
             )
         }
         failure {
             emailext(
-                to: "${env.CHANGE_AUTHOR_EMAIL ?: env.BUILD_USER_EMAIL ?: 'devops@example.com'}",
+                to: "${env.CHANGE_AUTHOR_EMAIL ?: env.BUILD_USER_EMAIL ?: 'saurav.raj5338@gmail.com'}",
                 subject: "FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: "Build ${env.BUILD_URL} failed. Check the Jenkins console output."
             )
