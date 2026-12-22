@@ -1,6 +1,6 @@
-# Flask CI/CD Assignment — Part 1: Jenkins Pipeline
+# Flask CI/CD Assignment — Jenkins and GitHub Actions
 
-This repository contains a Flask student-registration application and the Jenkins CI/CD pipeline required for Assignment Part 1.
+This repository contains a Flask student-registration application and the CI/CD implementations for Assignments 1 and 2: Jenkins and GitHub Actions.
 
 Repository: [saurav-raj07/CICD-pipeline-assignment](https://github.com/saurav-raj07/CICD-pipeline-assignment)
 
@@ -338,8 +338,26 @@ The deployment script uses temporary SSH key files and strict host-key checking;
 
 ## Assignment 2 evidence
 
-Store GitHub Actions screenshots in [`evidence/assignment2/`](evidence/assignment2/). The evidence should show the workflow file, a successful `main` run, a successful `staging` run, and a successful version-tag production run.
+The GitHub Actions evidence is stored in [`evidence/assignment2/`](evidence/assignment2/).
 
-## License
+### GitHub Actions environments
 
-MIT License.
+![GitHub repository environments for staging and production](evidence/assignment2/Image1.png)
+
+### Production environment secrets
+
+![Production environment secrets configured without exposing values](evidence/assignment2/Image2.png)
+
+### Staging environment secrets
+
+![Staging environment secrets configured without exposing values](evidence/assignment2/Image3.png)
+
+### Successful staging deployment
+
+![GitHub Actions staging workflow completed successfully](evidence/assignment2/github-actions-staging-success.png)
+
+### Successful production deployment from version tag
+
+![GitHub Actions production workflow completed successfully for v1.0.0](evidence/assignment2/github-actions-production-success.png)
+
+The evidence shows the GitHub environments and secrets configured without exposing values, the tested artifact deployed successfully to staging from the `staging` branch, and the same workflow deployed to production from the `v1.0.0` release tag. Add screenshots of the successful `main` run and the repository branch list if they are required as separate submission evidence.
