@@ -41,7 +41,13 @@ pipeline {
         }
 
         stage('Deploy to staging') {
-            when { branch 'main' }
+            when {
+                expression {
+                    env.BRANCH_NAME == 'main' ||
+                    env.GIT_BRANCH == 'main' ||
+                    env.GIT_BRANCH == 'origin/main'
+                }
+            }
             steps {
                 sh '''
                     . .venv/bin/activate
