@@ -12,9 +12,15 @@ app = Flask(__name__)
 app.config["MONGO_URI"] = os.getenv("MONGO_URI")
 app.secret_key = os.getenv("SECRET_KEY")
 
-# Use certifi CA bundle explicitly for cross-platform TLS reliability
-# (notably fixes common macOS certificate verification failures).
-mongo = PyMongo(app, tlsCAFile=certifi.where())
+# Use TLS for MongoDB Atlas or when explicitly requested. Local MongoDB
+# containers normally do not enable TLS, so passing tlsCAFile unconditionally
+# causes an SSL handshake failure against localhost:27017.
+mongo_options = {}
+mongo_uri = app.config["MONGO_URI"] or ""
+if mongo_uri.startswith("mongodb+srv://") or os.getenv("MONGO_TLS", "false").lower() == "true":
+    mongo_options["tlsCAFile"] = certifi.where()
+
+mongo = PyMongo(app, **mongo_options)
 
 # Home page -> list students
 @app.route('/')
