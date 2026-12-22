@@ -12,6 +12,7 @@ pipeline {
         // Keep the deployed application outside the workspace because the
         // post-build cleanWs step removes the workspace after every build.
         STAGING_DIR = '/var/lib/jenkins/staging'
+        STAGING_URL = 'http://16.178.208.155:5000'
         FLASK_ENV = 'staging'
         MONGO_URI = credentials('staging-mongo-uri')
         SECRET_KEY = credentials('staging-secret-key')
@@ -54,6 +55,7 @@ pipeline {
                 sh '''
                     . .venv/bin/activate
                     ./scripts/deploy_staging.sh "$STAGING_DIR" 5000
+                    echo "[INFO] Application can be accessed using URL: $STAGING_URL"
                 '''
             }
         }
