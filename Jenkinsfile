@@ -9,7 +9,9 @@ pipeline {
     environment {
         PYTHONUNBUFFERED = '1'
         PIP_DISABLE_PIP_VERSION_CHECK = '1'
-        STAGING_DIR = "${WORKSPACE}/.staging"
+        // Keep the deployed application outside the workspace because the
+        // post-build cleanWs step removes the workspace after every build.
+        STAGING_DIR = '/var/lib/jenkins/staging'
         FLASK_ENV = 'staging'
         MONGO_URI = credentials('staging-mongo-uri')
         SECRET_KEY = credentials('staging-secret-key')
