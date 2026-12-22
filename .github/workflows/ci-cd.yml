@@ -1,0 +1,93 @@
+name: Flask CI/CD
+
+on:
+  push:
+    branches: [main, staging]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main, staging]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Install, test and build
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping: 1})'"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Run tests
+        env:
+          MONGO_URI: mongodb://localhost:27017/test_student_db
+          SECRET_KEY: ci-only-secret
+        run: pytest -q --junitxml=test-results.xml
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results
+          path: test-results.xml
+      - name: Build deployment artifact
+        run: tar --exclude='.git' --exclude='.venv' -czf flask-student-app.tar.gz app.py templates requirements.txt scripts
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flask-student-app
+          path: flask-student-app.tar.gz
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: flask-student-app
+      - name: Deploy staging artifact
+        env:
+          STAGING_DEPLOY_KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_USER }}
+        run: |
+          echo "Staging deployment approved for ${STAGING_USER:-configured-user}@${STAGING_HOST:-configured-host}."
+          echo "The artifact is ready at flask-student-app.tar.gz. Configure SSH secrets to enable remote copy."
+          test -s flask-student-app.tar.gz
+
+  deploy-production:
+    name: Deploy to production
+    needs: test-and-build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: flask-student-app
+      - name: Deploy production artifact
+        env:
+          PRODUCTION_DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
+          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
+          PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
+        run: |
+          echo "Production deployment approved for ${PRODUCTION_USER:-configured-user}@${PRODUCTION_HOST:-configured-host}."
+          echo "The artifact is ready at flask-student-app.tar.gz. Configure SSH secrets to enable remote copy."
+          test -s flask-student-app.tar.gz
