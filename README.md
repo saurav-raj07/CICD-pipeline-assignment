@@ -1,105 +1,215 @@
-# Flask Student Registration System — CI/CD Assignment
+# Flask CI/CD Assignment — Part 1: Jenkins Pipeline
 
-This repository demonstrates two CI/CD pipelines for the Flask student-registration application:
+This repository contains a Flask student-registration application and the Jenkins CI/CD pipeline required for Assignment Part 1.
 
-1. Jenkins: build, test, and deploy the `main` branch to staging.
-2. GitHub Actions: build and test every change, deploy the `staging` branch to staging, and deploy version tags to production.
+Repository: [saurav-raj07/CICD-pipeline-assignment](https://github.com/saurav-raj07/CICD-pipeline-assignment)
 
-## Application setup
+## Objective
 
-The application uses Flask and MongoDB. Python 3.10+ and a reachable MongoDB instance are required for local execution.
+Automate the following process with Jenkins:
+
+```text
+GitHub source code → Build → Unit tests → Deploy to staging → Email notification
+```
+
+## Application
+
+The application is a Flask student-registration system backed by MongoDB. It supports:
+
+- Viewing students
+- Adding students
+- Updating students
+- Deleting students
+
+The deployed staging application runs on:
+
+```text
+http://16.178.208.155:5000
+```
+
+If the EC2 public IP changes, update the URL in `Jenkinsfile` and in this README.
+
+## Work completed
+
+### 1. Source repository
+
+- Created/pushed the assignment repository to GitHub.
+- Added `Jenkinsfile` to the repository root.
+- Added `scripts/deploy_staging.sh` for deployment.
+- Added the required Python dependency `gunicorn`.
+- Updated this README with setup and verification details.
+
+### 2. EC2 staging/Jenkins server
+
+One Amazon Linux EC2 instance is used for both Jenkins and the staging environment.
+
+Installed on the EC2 instance:
+
+- Python 3
+- Git
+- Java 21
+- Jenkins
+- Docker
+- MongoDB running as a Docker container
+
+MongoDB is started with:
 
 ```bash
-git clone <your-fork-url>
-cd CICDPipelineAssignment
-python -m venv .venv
-source .venv/bin/activate                 # Windows: .venv\Scripts\activate
+sudo docker run -d \
+  --name mongodb \
+  --restart unless-stopped \
+  -p 27017:27017 \
+  mongo:7
+```
+
+### 3. EC2 security group
+
+The security group allows:
+
+| Port | Purpose | Source |
+|---:|---|---|
+| 22 | SSH access | My IP |
+| 8080 | Jenkins and GitHub webhook | Required GitHub access |
+| 5000 | Flask staging application | My IP |
+
+SSH access is restricted to the administrator's IP address.
+
+### 4. Jenkins configuration
+
+The Jenkins job is configured as a Pipeline job using **Pipeline script from SCM**:
+
+- SCM: Git
+- Repository: `https://github.com/saurav-raj07/CICD-pipeline-assignment`
+- Branch: `*/main`
+- Script path: `Jenkinsfile`
+
+Required Jenkins credentials:
+
+| Credential ID | Type | Purpose |
+|---|---|---|
+| `staging-mongo-uri` | Secret text | MongoDB connection string |
+| `staging-secret-key` | Secret text | Flask secret key |
+| `aws-ses-smtp` | Username/password | SES SMTP authentication |
+
+The Jenkins Python tool is named `python3`. The Amazon Linux build uses `python3` explicitly.
+
+## Pipeline stages
+
+The `Jenkinsfile` defines these stages:
+
+### Checkout
+
+Checks out the current `main` branch from GitHub.
+
+### Build
+
+Creates a Python virtual environment and installs all dependencies:
+
+```bash
+python3 -m venv .venv
+python3 -m pip install --upgrade pip
 pip install -r requirements.txt
-export MONGO_URI='mongodb://localhost:27017/student_db'
-export SECRET_KEY='local-development-secret'
-python app.py
 ```
 
-Open `http://localhost:5000`. Never commit `.env`, passwords, API tokens, or private keys.
+### Test
 
-## Jenkins pipeline
-
-`Jenkinsfile` contains these stages:
-
-| Stage | Purpose |
-|---|---|
-| Checkout | Checks out the branch selected by Jenkins. |
-| Build | Creates `.venv` and installs `requirements.txt`. |
-| Test | Runs pytest and publishes JUnit results. |
-| Deploy to staging | Runs only on `main` and starts Gunicorn using `scripts/deploy_staging.sh`. |
-
-### Jenkins prerequisites
-
-1. Install Jenkins on a VM or use a managed Jenkins service.
-2. Install Python 3, Git, and MongoDB on the Jenkins agent. Configure a Jenkins tool named `python3`, or change the name in `Jenkinsfile`.
-3. Install the Pipeline, Git, JUnit, Workspace Cleanup, and Email Extension plugins.
-4. Add secret-text credentials named `staging-mongo-uri` and `staging-secret-key`.
-5. Create a Pipeline job pointing at this repository and Jenkinsfile.
-6. Enable “GitHub hook trigger for GITScm polling” and add a GitHub webhook pointing to `https://<jenkins-host>/github-webhook/`.
-7. Configure SMTP under **Manage Jenkins → System → Extended E-mail Notification**.
-
-The `post` block sends success and failure emails. Set the recipient using the build user or change the fallback `devops@example.com` to the assignment recipient.
-
-## GitHub Actions pipeline
-
-The workflow is `.github/workflows/ci-cd.yml`.
-
-- Pull requests and pushes to `main` or `staging` install dependencies, run pytest against a MongoDB service container, and build an artifact.
-- A push to `staging` runs the staging deployment job.
-- A tag matching `v*.*.*` runs the production deployment job.
-- GitHub environment approvals can be enabled for `staging` and `production` in repository settings.
-
-Create both branches before submitting:
+Runs the Flask unit tests and publishes JUnit results:
 
 ```bash
-git checkout -b staging
-git push -u origin staging
-git checkout main
+pytest -q --junitxml=test-results.xml
 ```
 
-### GitHub secrets
+The verified Jenkins run completed with:
 
-Add these as repository or environment secrets under **Settings → Secrets and variables → Actions**:
+```text
+4 passed
+```
 
-| Secret | Used by |
-|---|---|
-| `STAGING_DEPLOY_KEY` | Staging SSH/private deployment key |
-| `STAGING_HOST` | Staging server hostname |
-| `STAGING_USER` | Staging SSH user |
-| `PRODUCTION_DEPLOY_KEY` | Production SSH/private deployment key |
-| `PRODUCTION_HOST` | Production server hostname |
-| `PRODUCTION_USER` | Production SSH user |
+### Deploy to staging
 
-The workflow validates and uploads the deployment artifact. To connect it to a real server, replace the deployment step's two informational `echo` lines with the organization's approved `scp`/`ssh` deployment command. Secrets remain masked and are never written to the repository.
-
-## Verification and screenshots
-
-Run locally before pushing:
+The deployment runs for the `main` branch using:
 
 ```bash
-pytest -q
+./scripts/deploy_staging.sh /var/lib/jenkins/staging 5000
 ```
 
-For the submission screenshots, capture:
+The deployment script:
 
-1. Jenkins **Stage View** showing Checkout, Build, Test, and Deploy to staging as successful.
-2. Jenkins **Console Output** showing the pytest result and staging deployment message.
-3. GitHub **Actions** run for `main` showing Install, test and build steps successful.
-4. GitHub **Actions** run for `staging` showing the Deploy to staging job.
-5. GitHub **Actions** run for a `v1.0.0` tag showing Deploy to production.
+1. Copies the Flask application and templates to the staging directory.
+2. Creates a staging virtual environment.
+3. Installs application dependencies.
+4. Starts Gunicorn on `0.0.0.0:5000`.
+5. Keeps Gunicorn running after Jenkins finishes by setting `JENKINS_NODE_COOKIE=dontKillMe`.
 
-Add the images under `docs/screenshots/` and link them here before submission. Do not claim a run is successful until it has actually been executed in the student's Jenkins/GitHub account.
+The deployment directory is outside the Jenkins workspace so the `cleanWs` post-build action does not delete the running application.
 
-## Submission checklist
+The Jenkins console prints a clickable staging URL:
 
-- [ ] Fork or copy the repository into your GitHub account.
-- [ ] Push `main`, `staging`, `Jenkinsfile`, `.github/workflows/ci-cd.yml`, and `README.md`.
-- [ ] Configure Jenkins credentials, webhook, SMTP, and run the pipeline.
-- [ ] Configure GitHub environment secrets and run `main`, `staging`, and a `v1.0.0` tag.
-- [ ] Add real screenshots to `docs/screenshots/`.
-- [ ] Submit the GitHub repository URL in a text, Word, or PDF file through Vlearn.
+```text
+Application URL: http://16.178.208.155:5000
+```
+
+## Email notifications
+
+Amazon SES is used instead of Gmail SMTP authentication.
+
+SES configuration:
+
+```text
+Region: ap-southeast-2
+SMTP server: email-smtp.ap-southeast-2.amazonaws.com
+SMTP port: 587
+Security: TLS
+```
+
+The sending email identity was verified in Amazon SES. The SES SMTP IAM user was granted permission to call:
+
+```text
+ses:SendRawEmail
+```
+
+Jenkins sends success and failure notifications using the Email Extension plugin. A successful pipeline notification was received by email for Jenkins build #11.
+
+Never commit SES SMTP usernames, passwords, AWS access keys, or private SSH keys to this repository.
+
+## GitHub webhook trigger
+
+The Jenkins job is configured with:
+
+```text
+GitHub hook trigger for GITScm polling
+```
+
+The GitHub webhook URL is:
+
+```text
+http://16.178.208.155:8080/github-webhook/
+```
+
+To verify the trigger, push a commit to `main` without clicking **Build Now** and confirm that GitHub reports a successful webhook delivery and Jenkins starts a new build automatically.
+
+## Verification checklist
+
+- [x] Jenkins is installed and accessible on EC2.
+- [x] GitHub repository is connected to Jenkins.
+- [x] Dependencies install successfully.
+- [x] Unit tests pass: `4 passed`.
+- [x] Flask application deploys to staging.
+- [x] Staging application is accessible on port 5000.
+- [x] Jenkins success email is received.
+- [ ] Confirm a GitHub push automatically triggers Jenkins through the webhook.
+- [ ] Capture final Jenkins Stage View screenshot.
+- [ ] Capture final Jenkins Console Output screenshot.
+
+## Required submission screenshots
+
+Capture and submit these screenshots with the assignment:
+
+1. Jenkins Stage View showing Checkout, Build, Test, and Deploy to staging as successful.
+2. Jenkins Console Output showing `4 passed`, deployment success, and the application URL.
+3. Jenkins success email notification.
+4. GitHub Webhook Recent Deliveries showing a successful push delivery.
+
+## License
+
+MIT License.
