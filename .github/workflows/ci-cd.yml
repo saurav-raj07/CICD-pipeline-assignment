@@ -64,13 +64,14 @@ jobs:
           name: flask-student-app
       - name: Deploy staging artifact
         env:
-          STAGING_DEPLOY_KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
-          STAGING_USER: ${{ secrets.STAGING_USER }}
+          DEPLOY_KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.STAGING_HOST }}
+          DEPLOY_USER: ${{ secrets.STAGING_USER }}
+          DEPLOY_PATH: /home/ec2-user/flask-student-staging
+          ARTIFACT: flask-student-app.tar.gz
         run: |
-          echo "Staging deployment approved for ${STAGING_USER:-configured-user}@${STAGING_HOST:-configured-host}."
-          echo "The artifact is ready at flask-student-app.tar.gz. Configure SSH secrets to enable remote copy."
-          test -s flask-student-app.tar.gz
+          test -s "$ARTIFACT"
+          bash scripts/github_actions_deploy.sh
 
   deploy-production:
     name: Deploy to production
@@ -79,15 +80,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: flask-student-app
       - name: Deploy production artifact
         env:
-          PRODUCTION_DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
-          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
-          PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
+          DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.PRODUCTION_HOST }}
+          DEPLOY_USER: ${{ secrets.PRODUCTION_USER }}
+          DEPLOY_PATH: /home/ec2-user/flask-student-production
+          ARTIFACT: flask-student-app.tar.gz
         run: |
-          echo "Production deployment approved for ${PRODUCTION_USER:-configured-user}@${PRODUCTION_HOST:-configured-host}."
-          echo "The artifact is ready at flask-student-app.tar.gz. Configure SSH secrets to enable remote copy."
-          test -s flask-student-app.tar.gz
+          test -s "$ARTIFACT"
+          bash scripts/github_actions_deploy.sh

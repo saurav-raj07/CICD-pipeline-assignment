@@ -260,6 +260,86 @@ Evidence files are shown below in setup-to-execution order:
 
 The evidence covers the EC2/Jenkins setup, pipeline execution, successful tests and staging deployment, application access, SES email notification, and GitHub webhook configuration.
 
+## Assignment 2: GitHub Actions CI/CD Pipeline
+
+### Objective
+
+This repository also contains a GitHub Actions CI/CD workflow for the Flask application:
+
+```text
+Push or pull request → Install dependencies → Run tests → Build artifact
+Push to staging → Deploy staging artifact
+Version tag → Deploy production artifact
+```
+
+Repository: [`saurav-raj07/CICD-pipeline-assignment`](https://github.com/saurav-raj07/CICD-pipeline-assignment)
+
+The repository contains both required branches:
+
+- `main` — primary development branch.
+- `staging` — staging deployment branch.
+
+### Workflow file
+
+The workflow is defined in [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml).
+
+It runs for pushes to `main` and `staging`, pull requests targeting either branch, and version tags matching `v*.*.*`.
+
+### Workflow jobs
+
+#### Install dependencies, test, and build
+
+The workflow runs on an Ubuntu GitHub-hosted runner and starts a MongoDB service container. It then:
+
+1. Checks out the repository.
+2. Installs Python 3.12.
+3. Installs dependencies from `requirements.txt` with `pip`.
+4. Runs the four pytest tests and generates `test-results.xml`.
+5. Uploads the JUnit test report.
+6. Builds and uploads `flask-student-app.tar.gz` as the deployment artifact.
+
+The staging and production jobs both depend on this job, so deployment cannot start unless dependency installation, tests, and artifact creation succeed.
+
+#### Deploy to staging
+
+The staging job runs only when a commit is pushed to the `staging` branch. It downloads the tested build artifact and uses `scripts/github_actions_deploy.sh` to securely copy and extract it on the configured staging host.
+
+#### Deploy to production
+
+The production job runs only when a version tag such as `v1.0.0` is pushed. It downloads the same tested artifact and securely copies and extracts it on the configured production host.
+
+### GitHub Secrets and environments
+
+Create two GitHub Environments named `staging` and `production`. Add the deployment values as environment secrets rather than committing them to the repository:
+
+| Environment | Secret | Purpose |
+|---|---|---|
+| `staging` | `STAGING_DEPLOY_KEY` | SSH/deployment key for the staging host. |
+| `staging` | `STAGING_HOST` | Staging server hostname or public IP. |
+| `staging` | `STAGING_USER` | SSH user for the staging server, for example `ec2-user`. |
+| `production` | `PRODUCTION_DEPLOY_KEY` | SSH/deployment key for the production host. |
+| `production` | `PRODUCTION_HOST` | Production server hostname or public IP. |
+| `production` | `PRODUCTION_USER` | SSH user for the production server. |
+
+The deployment script uses temporary SSH key files and strict host-key checking; private keys are never written to the repository. Never commit private keys, API tokens, database URLs, or passwords to the repository.
+
+### How to run the workflow
+
+1. Push a change to `main` to verify install, test, and build.
+2. Push a change to `staging` to verify the staging deployment job.
+3. Create and push a version tag to verify the production deployment job:
+
+   ```bash
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+4. Open the repository's **Actions** tab and capture screenshots showing successful install, test, build, staging, and production/tag runs.
+
+## Assignment 2 evidence
+
+Store GitHub Actions screenshots in [`evidence/assignment2/`](evidence/assignment2/). The evidence should show the workflow file, a successful `main` run, a successful `staging` run, and a successful version-tag production run.
+
 ## License
 
 MIT License.
